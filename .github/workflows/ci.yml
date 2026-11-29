@@ -1,0 +1,50 @@
+# CI for pull requests: validate the Compose file and lint the shell scripts.
+# Both jobs are required checks in the ruleset "protect main". The ruleset
+# also requires branches to be up to date with main, so the tested merge
+# result is what lands on main; main itself is not checked again.
+
+name: CI
+
+on:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    name: Compose config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate compose.yaml with the placeholder .env
+        run: |
+          if [ ! -f compose.yaml ]; then
+            echo "No compose.yaml yet, nothing to validate."
+            exit 0
+          fi
+          cp .env.example .env
+          docker compose config --quiet
+          echo "compose.yaml is valid."
+
+  shellcheck:
+    name: Shellcheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint all shell scripts
+        run: |
+          shellcheck --version
+          files=$(git ls-files '*.sh')
+          if [ -z "$files" ]; then
+            echo "No shell scripts yet."
+            exit 0
+          fi
+          # shellcheck disable=SC2086
+          shellcheck $files
