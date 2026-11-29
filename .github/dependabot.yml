@@ -16,7 +16,11 @@ updates:
       - ops
     commit-message:
       prefix: Update
+    # Dependabot names the image without the registry ("forgejo/forgejo",
+    # PR #8 proposed 17.0.2); both spellings to be safe.
     ignore:
+      - dependency-name: forgejo/forgejo
+        update-types: ["version-update:semver-major"]
       - dependency-name: codeberg.org/forgejo/forgejo
         update-types: ["version-update:semver-major"]
 

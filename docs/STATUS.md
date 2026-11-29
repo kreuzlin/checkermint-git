@@ -4,7 +4,7 @@ Current state of the club's Forgejo and the next steps. **Every PR updates
 this file** (at least "Last updated" and whatever the PR changes). Details
 live in the linked docs; open work lives in GitHub issues.
 
-_Last updated: 2026-11-29 (PR "Add the working rules and the operations documentation")_
+_Last updated: 2026-11-29 (PR "Keep Dependabot within the LTS line")_
 
 ## Live
 
@@ -46,6 +46,8 @@ Runbook: [`operations.md`](operations.md). Decisions:
 - #4 organisation setup (`scripts/setup-org.sh`), participant script
   (`scripts/create-participant.sh`, prepared, not run), examples for
   `VRoboT/beispiele`.
+- #14 Dependabot keeps to the LTS line: the ignore rule also uses the name
+  `forgejo/forgejo` (PR #8 with 17.0.2 closed unmerged).
 - #2 working rules (`CLAUDE.md`, `/start`), README, this file,
   `operations.md`, ADRs 0001–0004.
 
@@ -55,8 +57,6 @@ Runbook: [`operations.md`](operations.md). Decisions:
 - Caddy block and `GIT_ADDRESS` in Checkermint (kreuzlin/checkermint#161).
 - Admin account `linard` (created by the maintainer, docs/operations.md
   section 5), then `scripts/setup-org.sh` with a temporary token.
-- Dependabot ignored the major-version rule (it names the image
-  `forgejo/forgejo`) and proposed 17.0.2 in PR #8 – fix the rule, close #8.
 - `hallo_ev3.py` is not yet tested on a brick.
 - Forgejo 15 LTS reaches its end of life on 2027-07-15: plan the upgrade to
   the next LTS (19.0, planned for April 2027).
