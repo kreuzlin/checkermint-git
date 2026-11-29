@@ -1,0 +1,234 @@
+# Operations
+
+How Forgejo is installed, updated, backed up, restored, and how accounts are
+created. Server: `ssh deploy@85.9.202.23`, checkout `/srv/checkermint-git`
+(Compose project `checkermint-git`). Commands that change something on the
+server need the maintainer's OK (CLAUDE.md "Server").
+
+## 1. Installation
+
+Done on 2026-11-29 (docs/STATUS.md). For a new server, in this order:
+
+1. Checkermint is installed and its Caddy runs (`/srv/checkermint`).
+2. Shared network, once (ADR 0001):
+
+   ```bash
+   docker network create --driver bridge --subnet 172.30.0.0/24 forgejo-proxy
+   ```
+
+   Checkermint's `compose.prod.yaml` attaches its `caddy` service to it;
+   without the network Checkermint's Caddy does not start.
+3. Checkout and secrets:
+
+   ```bash
+   sudo install -d -o deploy -g deploy -m 755 /srv/checkermint-git
+   git clone https://github.com/kreuzlin/checkermint-git.git /srv/checkermint-git
+   cd /srv/checkermint-git
+   scripts/create-env.sh      # writes .env (mode 600), prints no secret
+   ```
+
+4. Start and check:
+
+   ```bash
+   docker compose up -d
+   docker compose ps          # STATUS "(healthy)" after about 15 seconds
+   ```
+
+5. DNS: A and AAAA record `git` → the server (done by the maintainer at
+   Hostpoint). Check with `dig +short git.checkermint.ch A` and `AAAA`.
+6. Caddy: in Checkermint's `.env` set `GIT_ADDRESS=git.checkermint.ch`, then
+   deploy Checkermint (its `scripts/deploy.sh`); Caddy gets the certificate.
+7. Backups: cron of `deploy` (section 3).
+8. Admin account and organisation (section 5).
+
+## 2. Updates
+
+Dependabot opens a PR when a new patch or minor version of the pinned LTS
+line is published (`.github/dependabot.yml`, weekly on Monday). Major
+versions are ignored; the next LTS is a planned upgrade.
+
+1. Read the release notes of the new version
+   (https://codeberg.org/forgejo/forgejo/releases), especially breaking
+   changes and security fixes.
+2. Ask the maintainer for the OK (CLAUDE.md), then merge the PR.
+3. On the server:
+
+   ```bash
+   cd /srv/checkermint-git && scripts/update.sh
+   ```
+
+   It pulls `main`, makes a backup, pulls the image, recreates the container
+   and waits up to 5 minutes for `healthy`. The last line must be
+   `Forgejo is healthy: <image>`.
+4. Check https://git.checkermint.ch (sign-in, a repository page) and record
+   the version in `docs/STATUS.md`.
+
+The same script applies changed settings in `compose.yaml`.
+
+### Rollback
+
+Forgejo migrates its database when a new version starts and cannot run on a
+newer database with an older version. A rollback is therefore always
+**previous image + the backup from before the update** (`scripts/update.sh`
+prints the previous image and makes the backup first):
+
+```bash
+cd /srv/checkermint-git
+docker compose down                                  # stops Forgejo only
+docker volume rm checkermint-git_forgejo_data        # live data – only with a fresh backup!
+scripts/restore.sh backups/forgejo-<before the update>.tar.gz checkermint-git_forgejo_data
+git checkout <previous commit> -- compose.yaml       # image line of the previous version
+docker compose up -d && docker compose ps
+```
+
+Then open a revert PR for the update on GitHub, merge it and
+`git checkout -- compose.yaml && git pull --ff-only`, so the server matches
+`main` again. Changes made in Forgejo after the backup are lost.
+
+## 3. Backups
+
+- `scripts/backup.sh` runs nightly at **01:30** by cron of `deploy`:
+
+  ```cron
+  30 1 * * * cd /srv/checkermint-git && scripts/backup.sh
+  ```
+
+  It runs before Checkermint's backup (02:00) and the UpCloud disk backup
+  (02:15), so the UpCloud backup contains a fresh Forgejo backup.
+- Content: `forgejo dump` as `backups/forgejo-YYYY-MM-DD-HHMMSS.tar.gz`
+  (mode 600): repositories, the database as SQL (`forgejo-db.sql`) and as a
+  file copy, `app.ini` **including the secrets**, avatars and attachments.
+  Logs, search indexes and cached archives are left out.
+- Kept **14 days** (`KEEP_DAYS`); older files are deleted by the script.
+- Off the server: only through the UpCloud backups of the whole disk
+  (same provider, retention set in the UpCloud control panel). There is no
+  copy outside UpCloud.
+
+## 4. Restore
+
+### Restore test
+
+Changes nothing on the live Forgejo:
+
+```bash
+cd /srv/checkermint-git && scripts/test-restore.sh   # newest backup
+```
+
+It restores the backup into a throwaway volume, starts a throwaway Forgejo
+container (no network, no ports), waits for its healthcheck and compares
+users and every branch and tag of every repository with the live
+instance. Container and volume are removed afterwards (`docker rm -f -v`,
+`docker volume rm`). The last line must be
+`Restore matches the live Forgejo: yes`. Run it after changes to the backup
+scripts, after updates and a few times a year. Results: docs/STATUS.md.
+
+### Restore for real
+
+Replaces the live data with a backup (stop and think first; make a fresh
+`scripts/backup.sh` of the current state if it is worth keeping):
+
+```bash
+cd /srv/checkermint-git
+docker compose down
+docker volume rm checkermint-git_forgejo_data
+scripts/restore.sh backups/forgejo-YYYY-MM-DD-HHMMSS.tar.gz checkermint-git_forgejo_data
+docker compose up -d && docker compose ps
+```
+
+`restore.sh` builds a fresh SQLite database from `forgejo-db.sql` (with
+python3 on the server; it adds `unistr()` for SQLite versions before 3.50)
+and refuses volumes that are not empty. The restored `app.ini` carries the
+secrets of the backup; `.env` must hold the same values (it does, unless it
+was recreated).
+
+From an UpCloud backup: attach the backup as an extra disk, copy
+`/srv/checkermint-git/backups/` from it and restore as above.
+
+## 5. Accounts
+
+### Email addresses
+
+Forgejo needs an email address per account, but sends no mail
+(ADR 0002). Every account gets **`<username>@noreply.invalid`**:
+
+- `.invalid` is reserved (RFC 2606, RFC 6761) and never resolves, so a mail
+  to it can never be delivered, whatever DNS records exist;
+- it is not a name under checkermint.ch, where a wildcard record or a later
+  record could make a name resolve and receive mail;
+- no real addresses of children or coaches are stored.
+
+### Admin account
+
+Created once by the maintainer, so that the one-time password appears only
+in the maintainer's terminal:
+
+```bash
+ssh -t deploy@85.9.202.23 'cd /srv/checkermint-git && docker compose exec forgejo forgejo admin user create --admin --username linard --email linard@noreply.invalid --random-password --must-change-password'
+```
+
+Sign in at https://git.checkermint.ch with the printed password and set a
+new one. An API token of an account that still has to change its password
+is refused, so the next step comes after the first sign-in.
+
+### API token for the scripts
+
+`scripts/setup-org.sh` and `scripts/create-participant.sh` need an admin
+token. Create it in Forgejo: avatar → **Einstellungen** → **Anwendungen**,
+section **Neuer Zugangstoken**: a name, permissions `admin`, `organization`
+and `repository` with read and write. Paste it at the hidden prompt of the
+script (or `export FORGEJO_TOKEN=…` in the same shell). Delete the token
+afterwards on the same page (**Löschen**).
+
+### Organisation (once)
+
+```bash
+cd /srv/checkermint-git && scripts/setup-org.sh     # COACH=linard by default
+```
+
+Creates the organisation **VRoboT** (private), the team **Coaches** (admin
+on all repositories of the organisation), the team **Teilnehmende** (only
+read access to `beispiele`), the private repository **beispiele** with the
+files of `examples/beispiele/`, and adds `linard` to Coaches. Further
+coaches: create an account (as for a participant, but without the script),
+then Organisation → Teams → Coaches → add member.
+
+### Accounts for participants
+
+Per child, with the Checkermint nickname in lower case:
+
+```bash
+cd /srv/checkermint-git && scripts/create-participant.sh <nickname>
+```
+
+- account `<nickname>` with `<nickname>@noreply.invalid`, no real name,
+  private profile, one-time password that must be changed at the first
+  sign-in (printed once by the script – hand it over on paper);
+- private repository `VRoboT/<nickname>` with a German README; the child
+  writes (collaborator), the Coaches read and write (their team has every
+  repository), other children do not see it;
+- member of Teilnehmende, so the child reads `beispiele`.
+
+The child signs in at https://git.checkermint.ch, sets a password of at
+least 8 characters and finds both repositories on the start page.
+
+### Forgotten password
+
+Forgejo sends no mail. A new one-time password that must be changed at the
+next sign-in (the admin form in Forgejo 15 cannot set "must change"):
+
+```bash
+cd /srv/checkermint-git
+pw=$(LC_ALL=C tr -dc 'abcdefghjkmnpqrstuvwxyz23456789' < /dev/urandom | head -c 10)
+docker compose exec forgejo forgejo admin user change-password --username <nickname> --password "$pw" --must-change-password
+echo "$pw"   # hand it over on paper
+```
+
+Without the server: avatar → **Administration** → **Benutzerkonten** → edit
+the account → **Passwort** → **Benutzerkonto aktualisieren**; the child then
+sets an own password under Einstellungen → Konto.
+
+### Removing an account
+
+Administration → Benutzerkonten → edit the account → **Benutzerkonto
+löschen** (delete the repository `VRoboT/<nickname>` first, or transfer it).
+Needs the maintainer's OK (CLAUDE.md).
