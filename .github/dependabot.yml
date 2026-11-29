@@ -1,0 +1,28 @@
+# Update PRs for the Forgejo image in compose.yaml (ADR 0004,
+# docs/operations.md "Updates"). Only patch and minor versions of the pinned
+# LTS line: a new major version (e.g. the next LTS) is a planned upgrade,
+# not an automatic PR. Update PRs are merged only after the maintainer's OK
+# (CLAUDE.md) and applied on the server with scripts/update.sh.
+version: 2
+updates:
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Zurich
+    labels:
+      - ops
+    commit-message:
+      prefix: Update
+    ignore:
+      - dependency-name: codeberg.org/forgejo/forgejo
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    labels:
+      - ops
