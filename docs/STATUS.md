@@ -4,18 +4,28 @@ Current state of the club's Forgejo and the next steps. **Every PR updates
 this file** (at least "Last updated" and whatever the PR changes). Details
 live in the linked docs; open work lives in GitHub issues.
 
-_Last updated: 2026-11-29 (PR "Keep Dependabot within the LTS line")_
+_Last updated: 2026-11-29 (PR "Record the go-live of git.checkermint.ch")_
 
 ## Live
 
 - Forgejo **15.0.12 LTS** (rootless image, pinned by digest) runs on the
   Checkermint server since 2026-11-29, Compose project `checkermint-git`,
-  checkout `/srv/checkermint-git`. Healthy, about 97 MiB of the 512 MiB
-  limit when idle.
-- **Not reachable from outside yet**: no published port; waiting for the DNS
-  record `git` (maintainer) and the Caddy block in Checkermint
-  (kreuzlin/checkermint#161).
-- No accounts, no organisation yet (section "Next steps").
+  checkout `/srv/checkermint-git`. Healthy, about 126 MiB of the 512 MiB
+  limit (2026-11-29, after the setup).
+- **Live at https://git.checkermint.ch since 2026-11-29**: Let's Encrypt
+  certificate from the Checkermint Caddy (kreuzlin/checkermint#163),
+  `http` → `https`, `robots.txt` and `X-Robots-Tag` from the Caddy block.
+- Accounts: admin `linard` (created by the maintainer, password changed at
+  the first sign-in). Organisation **VRoboT** (private), teams **Coaches**
+  (admin on all repositories; `linard`) and **Teilnehmende** (read on
+  `beispiele`; no members yet), private repository **beispiele** with the
+  German README and `hallo_ev3.py`. No participant accounts yet.
+- Checks from outside on 2026-11-29: without sign-in `/`, `/explore/*`,
+  `/VRoboT`, `/VRoboT/beispiele` and the ZIP redirect to the login,
+  `/api/v1/repos/search`, `/api/v1/users/search`, `/api/v1/orgs/VRoboT` answer
+  403; registration disabled; the login page loads only from
+  `git.checkermint.ch`; from outside only 22, 80 and 443 are open, Forgejo
+  publishes no port and runs no SSH server.
 
 ## Infrastructure
 
@@ -26,9 +36,9 @@ _Last updated: 2026-11-29 (PR "Keep Dependabot within the LTS line")_
 | Container | `checkermint-git-forgejo-1`, `mem_limit`/`memswap_limit` 512 MB, `GOMEMLIMIT=400MiB`, healthcheck `/api/healthz`, no ports |
 | Data | volume `checkermint-git_forgejo_data` (`/var/lib/gitea`: repositories, SQLite, `app.ini`) |
 | Network | `forgejo-proxy` (`172.30.0.0/24`), created 2026-11-29 with `docker network create --driver bridge --subnet 172.30.0.0/24 forgejo-proxy`; shared only with the Checkermint Caddy (ADR 0001) |
-| Address | https://git.checkermint.ch through the Checkermint Caddy (block `{$GIT_ADDRESS}`) – pending |
+| Address | https://git.checkermint.ch through the Checkermint Caddy (block `{$GIT_ADDRESS}`, live since 2026-11-29); DNS `git` A and AAAA → the server (maintainer, 2026-11-29) |
 | Backups | cron of `deploy` `30 1 * * * cd /srv/checkermint-git && scripts/backup.sh` (since 2026-11-29), `backups/`, 14 days; then Checkermint 02:00, UpCloud 02:15 |
-| Restore test | 2026-11-29 on the server: "Restore matches the live Forgejo: yes" (empty instance: 0 users, 0 repositories) |
+| Restore test | 2026-11-29 on the server: "Restore matches the live Forgejo: yes", first with the empty instance, then after the setup (1 user, 1 repository); throwaway container and volume removed |
 | Updates | Dependabot (`docker-compose`, weekly; GitHub Actions monthly); update PRs need the maintainer's OK; `scripts/update.sh` |
 | GitHub | public repository, squash merge only (PR title/body), auto-merge, head branches deleted; ruleset "protect main" (PR, checks "Compose config" and "Shellcheck", up to date with `main`, no force push/deletion, no bypass) |
 
@@ -50,21 +60,25 @@ Runbook: [`operations.md`](operations.md). Decisions:
   `forgejo/forgejo` (PR #8 with 17.0.2 closed unmerged).
 - #2 working rules (`CLAUDE.md`, `/start`), README, this file,
   `operations.md`, ADRs 0001–0004.
+- #16 go-live: DNS, Caddy block, certificate, admin account,
+  `scripts/setup-org.sh` (run 2026-11-29 with the temporary token
+  `setup-2026-11-29`, created on the server and never shown), backup and
+  restore test with data, checks from outside.
 
 ## Open
 
-- DNS `git` (A and AAAA) at Hostpoint – maintainer.
-- Caddy block and `GIT_ADDRESS` in Checkermint (kreuzlin/checkermint#161).
-- Admin account `linard` (created by the maintainer, docs/operations.md
-  section 5), then `scripts/setup-org.sh` with a temporary token.
+- Delete the token `setup-2026-11-29` (maintainer: avatar → Einstellungen →
+  Anwendungen → Löschen).
+- Participant accounts: `scripts/create-participant.sh` per child, after a
+  separate OK from the maintainer (not part of the setup task).
 - `hallo_ev3.py` is not yet tested on a brick.
 - Forgejo 15 LTS reaches its end of life on 2027-07-15: plan the upgrade to
   the next LTS (19.0, planned for April 2027).
 
 ## Next steps
 
-1. DNS, Caddy block, certificate; check from outside.
-2. Admin account, organisation, teams, `beispiele`; restore test again with
-   data.
+1. Maintainer deletes the setup token and tries `beispiele` (ZIP download,
+   import in Pybricks Code).
+2. Test `hallo_ev3.py` on a brick.
 3. Accounts for the children with `scripts/create-participant.sh` (separate
    OK from the maintainer).
