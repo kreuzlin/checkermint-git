@@ -50,6 +50,7 @@ state() {
     $1 forgejo admin user list | awk 'NR > 1 { print "user", $2, $5 }'
     # shellcheck disable=SC2016 # expanded inside the container
     $1 sh -c 'cd /var/lib/gitea/git/repositories && for r in */*.git; do
+        [ -d "$r" ] || continue
         git -C "$r" for-each-ref --format="repo $r %(refname) %(objectname)" refs/heads refs/tags
     done'
 }
