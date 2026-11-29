@@ -31,10 +31,30 @@ test -f "$work/forgejo-db.sql"
 
 # Fresh database from the SQL dump (python3 has SQLite built in).
 rm -f "$work"/data/data/forgejo.db "$work"/data/data/forgejo.db-wal "$work"/data/data/forgejo.db-shm
+# The dump uses unistr() (SQLite 3.50+); older SQLite versions, like the one
+# of the server's python3, get the same function here.
 python3 - "$work/forgejo-db.sql" "$work/data/data/forgejo.db" <<'EOF'
-import sqlite3, sys
+import re, sqlite3, sys
 sql, db = sys.argv[1], sys.argv[2]
+
+ESCAPE = re.compile(r"\\(\\|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|\+[0-9a-fA-F]{6}|[0-9a-fA-F]{4})")
+
+
+def unistr(text):
+    if text is None:
+        return None
+
+    def char(m):
+        e = m.group(1)
+        if e == "\\":
+            return "\\"
+        return chr(int(e.lstrip("uU+"), 16))
+
+    return ESCAPE.sub(char, text)
+
+
 con = sqlite3.connect(db)
+con.create_function("unistr", 1, unistr, deterministic=True)
 with open(sql, encoding="utf-8") as f:
     con.executescript(f.read())
 con.commit()
