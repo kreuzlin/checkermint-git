@@ -17,6 +17,10 @@ umask 077
 mkdir -p backups
 
 file="backups/forgejo-$(date +%Y-%m-%d-%H%M%S).tar.gz"
+trap 'rm -f "$file.tmp"' EXIT
+# forgejo dump fails while no repository exists yet (the folder is created
+# with the first repository).
+docker compose exec -T forgejo mkdir -p /var/lib/gitea/git/repositories
 docker compose exec -T forgejo forgejo dump --type tar.gz --file - \
     --skip-log --skip-index --skip-repo-archives --quiet > "$file.tmp"
 # An empty or broken archive must not replace a good one.

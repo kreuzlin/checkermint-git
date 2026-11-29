@@ -43,6 +43,7 @@ EOF
 
 docker volume create "$volume" > /dev/null
 # Copy as the Forgejo user (1000) into the volume, only if it is empty.
+mkdir -p "$work/repos"
 tar -C "$work" -cf - data repos | docker run -i --rm --network none \
     -v "$volume":/var/lib/gitea --entrypoint sh "$image" -c '
         set -e
