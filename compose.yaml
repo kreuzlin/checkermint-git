@@ -17,7 +17,7 @@ services:
   forgejo:
     # Forgejo LTS, rootless variant, pinned to tag and digest (ADR 0004).
     # Updates come as Dependabot PRs and are applied with scripts/update.sh.
-    image: codeberg.org/forgejo/forgejo:15.0.12-rootless@sha256:b670d7724274e1d5c7801b76017b7267e6e5432aa4fe8bed49f781d09476b9dd
+    image: codeberg.org/forgejo/forgejo:15.0.13-rootless@sha256:cbc61d715e12a8306ec1d97f9a518ac030a620abceef8f1f41c035f7444cfa15
     restart: unless-stopped
     # Checkermint has priority: Forgejo gets a hard limit without swap, and
     # the Go runtime starts collecting garbage well before it (ADR 0001).
