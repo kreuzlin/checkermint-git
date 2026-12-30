@@ -4,10 +4,20 @@ Current state of the club's Forgejo and the next steps. **Every PR updates
 this file** (at least "Last updated" and whatever the PR changes). Details
 live in the linked docs; open work lives in GitHub issues.
 
-_Last updated: 2026-12-30 (PR "Clean up after a restore test that was interrupted")_
+_Last updated: 2026-12-30 (PR "Merge small Forgejo updates without asking and add a rollback script")_
 
 ## Live
 
+- **Small Forgejo updates** (a patch version within 15.0) are merged without
+  asking since 2026-12-30 and installed with `scripts/update.sh`, then
+  checked; a failed one goes back with `scripts/rollback.sh` to the previous
+  image and the backup made right before (docs/operations.md section 2).
+  Dependabot waits 3 days after a release (cooldown), security updates not.
+- **Forgejo 15.0.15 (PR #20) does not start with this configuration**
+  (throwaway test 2026-12-30): it stops at once with `[F] Unable to register
+  cron task rebuild_access_table Error: translation is missing for task
+  "rebuild_access_table"` and restarts in a loop. Not installed; it waits
+  for the maintainer (issue in this repository).
 - Forgejo **15.0.12 LTS** (rootless image, pinned by digest) runs on the
   Checkermint server since 2026-11-29, Compose project `checkermint-git`,
   checkout `/srv/checkermint-git`. Healthy, about 126 MiB of the 512 MiB

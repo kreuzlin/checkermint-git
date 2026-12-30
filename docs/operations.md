@@ -44,46 +44,70 @@ Done on 2026-11-29 (docs/STATUS.md). For a new server, in this order:
 ## 2. Updates
 
 Dependabot opens a PR when a new patch or minor version of the pinned LTS
-line is published (`.github/dependabot.yml`, weekly on Monday). Major
-versions are ignored; the next LTS is a planned upgrade.
+line is published (`.github/dependabot.yml`, weekly on Monday, 3 days after
+the release; security updates at once). Major versions are ignored; the
+next LTS is a planned upgrade.
 
-1. Read the release notes of the new version
-   (https://codeberg.org/forgejo/forgejo/releases), especially breaking
-   changes and security fixes.
-2. Ask the maintainer for the OK (CLAUDE.md), then merge the PR.
-3. On the server:
+**Small updates** – a new patch version within the current minor (e.g.
+15.0.12 to 15.0.15), opened by Dependabot and changed by no one else, only
+the `image:` line, all checks green and not older than 24 hours (the full
+rule: CLAUDE.md, "Merging") – are merged and installed without asking, by
+the maintainer's automatic update job or by Claude:
+
+1. Merge the PR (squash).
+2. On the server, with a 15-day backup retention for this run (so the
+   backup made by the update does not remove one the nightly run keeps):
 
    ```bash
-   cd /srv/checkermint-git && scripts/update.sh
+   cd /srv/checkermint-git && KEEP_DAYS=15 scripts/update.sh
    ```
 
    It pulls `main`, makes a backup, pulls the image, recreates the container
    and waits up to 5 minutes for `healthy`. The last line must be
    `Forgejo is healthy: <image>`.
-4. Check https://git.checkermint.ch (sign-in, a repository page) and record
-   the version in `docs/STATUS.md`.
+3. Check: the container runs the new image and is healthy,
+   https://git.checkermint.ch shows the sign-in page ("VRoboT Git"), and
+   `docker compose logs --since <start of the update> forgejo` has no `[E]`
+   line.
+4. If a check fails: **rollback** (below) with the backup `update.sh` just
+   made and the image it printed as "Running now". The same version is not
+   installed again until the cause is known.
+
+Other updates (a new minor version, red checks, any other change): read the
+release notes (https://codeberg.org/forgejo/forgejo/releases), ask the
+maintainer for the OK (CLAUDE.md), then the same steps and record the
+version in `docs/STATUS.md`.
 
 The same script applies changed settings in `compose.yaml`.
 
 ### Rollback
 
-Forgejo migrates its database when a new version starts and cannot run on a
-newer database with an older version. A rollback is therefore always
-**previous image + the backup from before the update** (`scripts/update.sh`
-prints the previous image and makes the backup first):
+Forgejo migrates its database when a new version starts. Its documentation
+does not promise that an older version runs on a database a newer one has
+opened; its way back is the backup made before the update. A rollback is
+therefore always **previous image + the backup from before the update**
+(`scripts/update.sh` prints the previous image and makes the backup first):
 
 ```bash
 cd /srv/checkermint-git
-docker compose down                                  # stops Forgejo only
-docker volume rm checkermint-git_forgejo_data        # live data – only with a fresh backup!
-scripts/restore.sh backups/forgejo-<before the update>.tar.gz checkermint-git_forgejo_data
-git checkout <previous commit> -- compose.yaml       # image line of the previous version
-docker compose up -d && docker compose ps
+scripts/rollback.sh backups/forgejo-<made by update.sh>.tar.gz <previous image>
 ```
 
-Then open a revert PR for the update on GitHub, merge it and
-`git checkout -- compose.yaml && git pull --ff-only`, so the server matches
-`main` again. Changes made in Forgejo after the backup are lost.
+It stops Forgejo, copies the data volume into a new volume
+`checkermint-git_forgejo_data_failed-<time>` (kept: nothing of the failed
+state is lost), restores the backup into the data volume, sets the previous
+image in `compose.yaml` and waits for `healthy`. Tested on 2026-12-30 on a
+throwaway copy (own Compose project on an internal network, restored from
+the nightly backup): 15.0.12, backup, update to 15.0.15 – which did not
+start (see `docs/STATUS.md`) – then `scripts/rollback.sh`: 15.0.12 healthy
+again after 8 seconds, users and every branch equal to before the update.
+
+Afterwards `compose.yaml` on the server differs from `main` on purpose. Once
+the cause is known: open a revert PR for the update on GitHub (or a fix),
+merge it, `git checkout -- compose.yaml && git pull --ff-only`, so the
+server matches `main` again, and remove the kept volume when it is no longer
+needed. Changes made in Forgejo after the backup are only in the kept
+volume.
 
 ## 3. Backups
 

@@ -16,8 +16,8 @@ conversation history of earlier sessions is not available. Run `/start`
    `git switch main && git pull`.
 2. Read `docs/STATUS.md` – current state, open issues, next steps.
 3. `git log --oneline -15`
-4. `gh pr list --state open` (Dependabot update PRs wait for the
-   maintainer's OK, see "Merging").
+4. `gh pr list --state open` (Dependabot update PRs that are not small
+   updates wait for the maintainer's OK, see "Merging").
 5. `gh issue list --state open`
 6. `gh run list --limit 10`
 7. Live state (read-only):
@@ -100,21 +100,46 @@ Rationale lives in `docs/decisions/`. To deviate, write a new ADR first.
   changes:
   - the **running server** (settings in `compose.yaml` that need a restart,
     network, cron, anything with manual steps on the server),
-  - the **Forgejo version** (all Dependabot update PRs, see
-    docs/operations.md "Updates"),
+  - the **Forgejo version** (Dependabot update PRs that are not small
+    updates, see below; docs/operations.md "Updates"),
   - **secrets** (`.env`, `.env.example` variables),
   - **accounts** or **data** in Forgejo (creating, changing, deleting users,
     teams, repositories, permissions).
 
   Open the PR, explain in the chat what it changes and why it needs an OK,
   and wait. An OK covers only that PR. When in doubt, ask.
+- **Small Forgejo updates – merged without asking** (maintainer's decision,
+  2026-12-30). A Dependabot PR is a *small update* when all of these hold:
+  - opened by Dependabot and changed by no one else (every commit by
+    `dependabot[bot]`);
+  - Forgejo only within its current minor version (e.g. 15.0.12 to
+    15.0.15); actions only patch or minor versions of the same major;
+  - only the files that belong to the update: the `image:` line of
+    `compose.yaml`, the version of an action (`uses:`) in the workflows;
+  - no change to scripts or to anything else in the workflows, no secrets;
+  - all checks green, not older than 24 hours, on the current `main`.
+
+  A small update is merged (squash) without asking – by the maintainer's
+  automatic update job or by Claude. A new Forgejo image is installed with
+  `scripts/update.sh` (it makes a backup right before), only when no other
+  update or restore test is running. Afterwards Forgejo must be healthy, run
+  the new image, show its sign-in page and log no new errors (`[E]`). If a
+  check fails, `scripts/rollback.sh` goes back to the previous image **with
+  the backup made right before the update** (the Forgejo documentation does
+  not promise that an older version runs on a database a newer one has
+  opened; docs/operations.md "Rollback"); the failed data is kept in a
+  volume of its own. The same
+  version is not tried again and no further update is installed until the
+  cause is solved. Dependabot PRs do not update `docs/STATUS.md`. Everything
+  else – a new minor or major Forgejo version, red checks, any other change –
+  waits for the maintainer's OK as before.
 - **Do not pipe `gh` or `git` output** through `tail`, `head`, `grep` or
   similar, and do not hide their stderr.
 - **Small steps.** Keep PRs small; `shellcheck scripts/*.sh` and
   `cp .env.example .env && docker compose config --quiet` before committing
   (delete the local `.env` afterwards unless you test locally).
-- **Every PR updates `docs/STATUS.md`**: at least "Last updated" and what the
-  PR changes. Work done directly on the server is recorded there too, in the
+- **Every PR updates `docs/STATUS.md`** (Dependabot PRs excepted): at least
+  "Last updated" and what the PR changes. Work done directly on the server is recorded there too, in the
   next PR. Operations changes → `docs/operations.md`; decisions → new ADR.
 
 ## Server
