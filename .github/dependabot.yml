@@ -1,8 +1,11 @@
 # Update PRs for the Forgejo image in compose.yaml (ADR 0004,
 # docs/operations.md "Updates"). Only patch and minor versions of the pinned
 # LTS line: a new major version (e.g. the next LTS) is a planned upgrade,
-# not an automatic PR. Update PRs are merged only after the maintainer's OK
-# (CLAUDE.md) and applied on the server with scripts/update.sh.
+# not an automatic PR. Small updates (a patch version within the current
+# minor) are merged without asking, everything else after the maintainer's OK
+# (CLAUDE.md, "Merging"); applied on the server with scripts/update.sh.
+# A new version is proposed 3 days after its release (cooldown); security
+# updates do not wait.
 version: 2
 updates:
   - package-ecosystem: docker-compose
@@ -12,6 +15,8 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Zurich
+    cooldown:
+      default-days: 3
     labels:
       - ops
     commit-message:
@@ -28,5 +33,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 3
     labels:
       - ops
