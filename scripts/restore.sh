@@ -24,6 +24,7 @@ test -n "$image"
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/forgejo-restore.XXXXXX")
 trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM PIPE
 umask 077
 
 tar -xzf "$dump" -C "$work"

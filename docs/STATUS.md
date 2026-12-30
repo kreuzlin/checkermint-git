@@ -4,7 +4,7 @@ Current state of the club's Forgejo and the next steps. **Every PR updates
 this file** (at least "Last updated" and whatever the PR changes). Details
 live in the linked docs; open work lives in GitHub issues.
 
-_Last updated: 2026-11-29 (PR "Record the go-live of git.checkermint.ch")_
+_Last updated: 2026-12-30 (PR "Clean up after a restore test that was interrupted")_
 
 ## Live
 
@@ -38,7 +38,7 @@ _Last updated: 2026-11-29 (PR "Record the go-live of git.checkermint.ch")_
 | Network | `forgejo-proxy` (`172.30.0.0/24`), created 2026-11-29 with `docker network create --driver bridge --subnet 172.30.0.0/24 forgejo-proxy`; shared only with the Checkermint Caddy (ADR 0001) |
 | Address | https://git.checkermint.ch through the Checkermint Caddy (block `{$GIT_ADDRESS}`, live since 2026-11-29); DNS `git` A and AAAA → the server (maintainer, 2026-11-29) |
 | Backups | cron of `deploy` `30 1 * * * cd /srv/checkermint-git && scripts/backup.sh` (since 2026-11-29), `backups/`, 14 days; then Checkermint 02:00, UpCloud 02:15 |
-| Restore test | 2026-11-29 on the server: "Restore matches the live Forgejo: yes", first with the empty instance, then after the setup (1 user, 1 repository); throwaway container and volume removed |
+| Restore test | 2026-11-29 on the server: "Restore matches the live Forgejo: yes", first with the empty instance, then after the setup (1 user, 1 repository); throwaway container and volume removed. 2026-12-30: passed again (1 user, 1 repository, about 4 s, up to 166 MiB); a truncated backup and one with a branch missing were both reported; cleanup also after an interruption |
 | Updates | Dependabot (`docker-compose`, weekly; GitHub Actions monthly); update PRs need the maintainer's OK; `scripts/update.sh` |
 | GitHub | public repository, squash merge only (PR title/body), auto-merge, head branches deleted; ruleset "protect main" (PR, checks "Compose config" and "Shellcheck", up to date with `main`, no force push/deletion, no bypass) |
 
