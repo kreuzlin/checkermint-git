@@ -6,22 +6,31 @@
 # Restores the backup into a throwaway volume, starts a throwaway Forgejo
 # container on it (no network, no ports), waits for its healthcheck and
 # compares users and the branches of every repository with the live
-# instance. Container and volume are removed afterwards in every case.
+# instance. Container and volume are removed afterwards in every case, also
+# after an error, Ctrl-C or a lost connection; leftovers of an earlier run
+# that was killed are removed at the start.
 # The last line must read "Restore matches the live Forgejo: yes".
+# APP_DIR overrides the checkout directory (default: the script's parent).
 set -eu
-cd "$(dirname "$0")/.."
+cd "${APP_DIR:-$(dirname "$0")/..}"
 
 dump=${1:-$(find backups -name 'forgejo-*.tar.gz' | sort | tail -n 1)}
 test -n "$dump"
 image=$(sed -n 's/^ *image: *//p' compose.yaml | head -n 1)
 
+# One run at a time; then every forgejo-restore-test-* is a leftover.
+exec 9< backups
+flock -n 9 || { echo "Another restore test is running" >&2; exit 1; }
+leftovers() {
+    docker ps -aq --filter name=forgejo-restore-test- | xargs -r docker rm -f -v > /dev/null
+    docker volume ls -q --filter name=forgejo-restore-test- | xargs -r docker volume rm > /dev/null
+    rm -f /tmp/forgejo-restore-test-*.live /tmp/forgejo-restore-test-*.restored
+}
+leftovers
 name="forgejo-restore-test-$$"
 volume="$name"
-cleanup() {
-    docker rm -f -v "$name" > /dev/null 2>&1 || true
-    docker volume rm "$volume" > /dev/null 2>&1 || true
-}
-trap cleanup EXIT
+trap leftovers EXIT
+trap 'exit 1' HUP INT TERM PIPE
 
 echo "Backup: $dump"
 scripts/restore.sh "$dump" "$volume"

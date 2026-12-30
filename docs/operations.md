@@ -118,7 +118,8 @@ It restores the backup into a throwaway volume, starts a throwaway Forgejo
 container (no network, no ports), waits for its healthcheck and compares
 users and every branch and tag of every repository with the live
 instance. Container and volume are removed afterwards (`docker rm -f -v`,
-`docker volume rm`). The last line must be
+`docker volume rm`), also after an error, Ctrl-C or a lost connection;
+leftovers of a run that was killed are removed at the next start. The last line must be
 `Restore matches the live Forgejo: yes`. Run it after changes to the backup
 scripts, after updates and a few times a year. Results: docs/STATUS.md.
 
