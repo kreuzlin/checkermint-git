@@ -1,5 +1,5 @@
-# CI for pull requests: validate the Compose file and lint the shell scripts.
-# Both jobs are required checks in the ruleset "protect main". The ruleset
+# CI for pull requests: a Compose file and shell scripts, if there are any. What runs
+# Forgejo is in kreuzlin/checkermint and is checked there (ADR 0005). Both jobs are required checks in the ruleset "protect main". The ruleset
 # also requires branches to be up to date with main, so the tested merge
 # result is what lands on main; main itself is not checked again.
 
@@ -25,7 +25,7 @@ jobs:
       - name: Validate compose.yaml with the placeholder .env
         run: |
           if [ ! -f compose.yaml ]; then
-            echo "No compose.yaml yet, nothing to validate."
+            echo "No compose.yaml here (ADR 0005), nothing to validate."
             exit 0
           fi
           cp .env.example .env
@@ -43,7 +43,7 @@ jobs:
           shellcheck --version
           files=$(git ls-files '*.sh')
           if [ -z "$files" ]; then
-            echo "No shell scripts yet."
+            echo "No shell scripts here (ADR 0005)."
             exit 0
           fi
           # shellcheck disable=SC2086

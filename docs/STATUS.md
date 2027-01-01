@@ -4,23 +4,22 @@ Current state of the club's Forgejo and the next steps. **Every PR updates
 this file** (at least "Last updated" and whatever the PR changes). Details
 live in the linked docs; open work lives in GitHub issues.
 
-_Last updated: 2026-12-30 (PR "Merge small Forgejo updates without asking and add a rollback script")_
+_Last updated: 2027-01-01 (PR "Move what runs Forgejo to the repository of Checkermint")_
 
 ## Live
 
-- **Small Forgejo updates** (a patch version within 15.0) are merged without
-  asking since 2026-12-30 and installed with `scripts/update.sh`, then
-  checked; a failed one goes back with `scripts/rollback.sh` to the previous
-  image and the backup made right before (docs/operations.md section 2).
-  Dependabot waits 3 days after a release (cooldown), security updates not.
+- **What runs Forgejo is in `kreuzlin/checkermint`, `server/git/`** since 2027-01-01
+  (ADR 0005): Compose file, scripts, backups, updates. Older entries below that name
+  `compose.yaml`, `scripts/…`, `/srv/checkermint-git` or `deploy@` describe the setup
+  before.
 - **Forgejo 15.0.15 (PR #20) does not start with this configuration**
   (throwaway test 2026-12-30): it stops at once with `[F] Unable to register
   cron task rebuild_access_table Error: translation is missing for task
-  "rebuild_access_table"` and restarts in a loop. Not installed; it waits
-  for the maintainer (issue in this repository).
+  "rebuild_access_table"` and restarts in a loop. Not installed (#23);
+  Dependabot leaves this version out.
 - Forgejo **15.0.12 LTS** (rootless image, pinned by digest) runs on the
-  Checkermint server since 2026-11-29, Compose project `checkermint-git`,
-  checkout `/srv/checkermint-git`. Healthy, about 126 MiB of the 512 MiB
+  Checkermint server since 2026-11-29, Compose project `checkermint-git`.
+  Healthy, about 126 MiB of the 512 MiB
   limit (2026-11-29, after the setup).
 - **Live at https://git.checkermint.ch since 2026-11-29**: Let's Encrypt
   certificate from the Checkermint Caddy (kreuzlin/checkermint#163),
@@ -41,15 +40,14 @@ _Last updated: 2026-12-30 (PR "Merge small Forgejo updates without asking and ad
 
 | What | Where |
 |---|---|
-| Server | Checkermint server (UpCloud, Ubuntu 26.04), `ssh deploy@85.9.202.23`; see Checkermint's `docs/STATUS.md` |
-| Checkout | `/srv/checkermint-git` (owner `deploy`), `.env` with `FORGEJO_SECRET_KEY` and `FORGEJO_INTERNAL_TOKEN` (mode 600, created by `scripts/create-env.sh` on 2026-11-29) |
+| Server | Checkermint server (UpCloud, Ubuntu 26.04); see Checkermint's `docs/STATUS.md` |
 | Container | `checkermint-git-forgejo-1`, `mem_limit`/`memswap_limit` 512 MB, `GOMEMLIMIT=400MiB`, healthcheck `/api/healthz`, no ports |
 | Data | volume `checkermint-git_forgejo_data` (`/var/lib/gitea`: repositories, SQLite, `app.ini`) |
 | Network | `forgejo-proxy` (`172.30.0.0/24`), created 2026-11-29 with `docker network create --driver bridge --subnet 172.30.0.0/24 forgejo-proxy`; shared only with the Checkermint Caddy (ADR 0001) |
 | Address | https://git.checkermint.ch through the Checkermint Caddy (block `{$GIT_ADDRESS}`, live since 2026-11-29); DNS `git` A and AAAA → the server (maintainer, 2026-11-29) |
-| Backups | cron of `deploy` `30 1 * * * cd /srv/checkermint-git && scripts/backup.sh` (since 2026-11-29), `backups/`, 14 days; then Checkermint 02:00, UpCloud 02:15 |
+| Backups | nightly at 01:30, 14 days; then Checkermint 02:00, UpCloud 02:15 |
 | Restore test | 2026-11-29 on the server: "Restore matches the live Forgejo: yes", first with the empty instance, then after the setup (1 user, 1 repository); throwaway container and volume removed. 2026-12-30: passed again (1 user, 1 repository, about 4 s, up to 166 MiB); a truncated backup and one with a branch missing were both reported; cleanup also after an interruption |
-| Updates | Dependabot (`docker-compose`, weekly; GitHub Actions monthly); update PRs need the maintainer's OK; `scripts/update.sh` |
+| Updates | Dependabot in `kreuzlin/checkermint`, live with an approved deploy of the machine |
 | GitHub | public repository, squash merge only (PR title/body), auto-merge, head branches deleted; ruleset "protect main" (PR, checks "Compose config" and "Shellcheck", up to date with `main`, no force push/deletion, no bypass) |
 
 Runbook: [`operations.md`](operations.md). Decisions:
@@ -79,8 +77,8 @@ Runbook: [`operations.md`](operations.md). Decisions:
 
 - Delete the token `setup-2026-11-29` (maintainer: avatar → Einstellungen →
   Anwendungen → Löschen).
-- Participant accounts: `scripts/create-participant.sh` per child, after a
-  separate OK from the maintainer (not part of the setup task).
+- Participant accounts: made by the maintainer, one script per child
+  (docs/operations.md, section 2).
 - `hallo_ev3.py` is not yet tested on a brick.
 - Forgejo 15 LTS reaches its end of life on 2027-07-15: plan the upgrade to
   the next LTS (19.0, planned for April 2027).
@@ -90,5 +88,4 @@ Runbook: [`operations.md`](operations.md). Decisions:
 1. Maintainer deletes the setup token and tries `beispiele` (ZIP download,
    import in Pybricks Code).
 2. Test `hallo_ev3.py` on a brick.
-3. Accounts for the children with `scripts/create-participant.sh` (separate
-   OK from the maintainer).
+3. Accounts for the children (docs/operations.md, section 2).

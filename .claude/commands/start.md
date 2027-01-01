@@ -20,16 +20,14 @@ step. Do not change anything (no commits, merges, server commands that write)
 5. `gh issue list --state open`
 6. `gh run list --limit 10`
 7. Server (read-only):
-   - `ssh deploy@85.9.202.23 'cd /srv/checkermint-git && git log --oneline -1 && docker compose ps && ls -la backups'`
-   - Compare the server's commit with `git rev-parse origin/main`.
+   - `ssh checkermint checkermint-git status`
    - `curl -s -o /dev/null -w "%{http_code}\n" https://git.checkermint.ch/`
      (`303` is correct).
 
 Then summarise in German, short:
-- what runs on the server (commit, Forgejo version, health) and whether it
-  matches `main`,
-- the last backup (date of the newest file in `backups/`),
-- open PRs (Dependabot update PRs need the maintainer's OK), failed CI runs,
+- what runs on the server (Forgejo version, health),
+- the last backup,
+- open PRs, failed CI runs,
 - open issues grouped by who has to act,
 - anything in `docs/STATUS.md` that contradicts what you found,
 - a suggestion for what to do next.

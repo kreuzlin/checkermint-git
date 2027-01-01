@@ -16,12 +16,10 @@ conversation history of earlier sessions is not available. Run `/start`
    `git switch main && git pull`.
 2. Read `docs/STATUS.md` – current state, open issues, next steps.
 3. `git log --oneline -15`
-4. `gh pr list --state open` (Dependabot update PRs that are not small
-   updates wait for the maintainer's OK, see "Merging").
+4. `gh pr list --state open`
 5. `gh issue list --state open`
 6. `gh run list --limit 10`
-7. Live state (read-only):
-   `ssh deploy@85.9.202.23 'cd /srv/checkermint-git && git log --oneline -1 && docker compose ps'`
+7. Live state (read-only): `ssh checkermint checkermint-git status`
    and `curl -s -o /dev/null -w "%{http_code}\n" https://git.checkermint.ch/`
    (`303` to the login is correct: nothing is visible without sign-in).
 
@@ -57,11 +55,10 @@ Same principles as Checkermint:
 ## Stack (binding)
 
 - Forgejo LTS, rootless image from `codeberg.org/forgejo/forgejo`, pinned to
-  tag and digest (ADR 0004); SQLite; settings as `FORGEJO__…` variables in
-  `compose.yaml` (ADR 0002).
-- Docker Compose, project name `checkermint-git`, checkout
-  `/srv/checkermint-git` on the Checkermint server.
-- Shell scripts (POSIX `sh`) in `scripts/`, checked by `shellcheck`.
+  tag and digest (ADR 0004); SQLite; settings as `FORGEJO__…` variables (ADR 0002).
+- Docker Compose, project name `checkermint-git`. The Compose file, the scripts and the
+  fixed command are in `server/git/` of `kreuzlin/checkermint` (ADR 0005); this
+  repository holds no file that runs on the server.
 
 Rationale lives in `docs/decisions/`. To deviate, write a new ADR first.
 
@@ -95,80 +92,36 @@ Rationale lives in `docs/decisions/`. To deviate, write a new ADR first.
   2. `gh pr view <N> --json state,mergedAt,autoMergeRequest`: `MERGED`, or
      queued (wait with `gh pr checks <N> --watch`); if `main` moved
      (`mergeStateStatus` `BEHIND`), `gh pr update-branch <N>`.
-  3. Apply it on the server if needed (see "Server") and report.
-- **Ask first – then merge after the maintainer's OK** for every PR that
-  changes:
-  - the **running server** (settings in `compose.yaml` that need a restart,
-    network, cron, anything with manual steps on the server),
-  - the **Forgejo version** (Dependabot update PRs that are not small
-    updates, see below; docs/operations.md "Updates"),
-  - **secrets** (`.env`, `.env.example` variables),
-  - **accounts** or **data** in Forgejo (creating, changing, deleting users,
-    teams, repositories, permissions).
-
-  Open the PR, explain in the chat what it changes and why it needs an OK,
-  and wait. An OK covers only that PR. When in doubt, ask.
-- **Small Forgejo updates – merged without asking** (maintainer's decision,
-  2026-12-30). A Dependabot PR is a *small update* when all of these hold:
-  - opened by Dependabot and changed by no one else (every commit by
-    `dependabot[bot]`);
-  - Forgejo only within its current minor version (e.g. 15.0.12 to
-    15.0.15); actions only patch or minor versions of the same major;
-  - only the files that belong to the update: the `image:` line of
-    `compose.yaml`, the version of an action (`uses:`) in the workflows;
-  - no change to scripts or to anything else in the workflows, no secrets;
-  - all checks green, not older than 24 hours, on the current `main`.
-
-  A small update is merged (squash) without asking – by the maintainer's
-  automatic update job or by Claude. A new Forgejo image is installed with
-  `scripts/update.sh` (it makes a backup right before), only when no other
-  update or restore test is running. Afterwards Forgejo must be healthy, run
-  the new image, show its sign-in page and log no new errors (`[E]`). If a
-  check fails, `scripts/rollback.sh` goes back to the previous image **with
-  the backup made right before the update** (the Forgejo documentation does
-  not promise that an older version runs on a database a newer one has
-  opened; docs/operations.md "Rollback"); the failed data is kept in a
-  volume of its own. The same
-  version is not tried again and no further update is installed until the
-  cause is solved. Dependabot PRs do not update `docs/STATUS.md`. Everything
-  else – a new minor or major Forgejo version, red checks, any other change –
-  waits for the maintainer's OK as before.
+  - Ask the maintainer once, early, only for what nobody has decided yet and what is
+    irreversible or a matter of trust: creating, changing or deleting accounts, teams,
+    repositories or permissions in Forgejo, new rights, costs, messages to third
+    parties, changes that weaken a control, check or backup.
+- **Updates of Forgejo** come as Dependabot PRs in `kreuzlin/checkermint`
+  (`server/git/compose.yaml`) and go live with a deploy of the machine there, which the
+  maintainer approves each time. Dependabot PRs here are only for actions; patch and
+  minor versions are merged once the checks are green.
 - **Do not pipe `gh` or `git` output** through `tail`, `head`, `grep` or
   similar, and do not hide their stderr.
-- **Small steps.** Keep PRs small; `shellcheck scripts/*.sh` and
-  `cp .env.example .env && docker compose config --quiet` before committing
-  (delete the local `.env` afterwards unless you test locally).
+- **Small steps.** Keep PRs small.
 - **Every PR updates `docs/STATUS.md`** (Dependabot PRs excepted): at least
   "Last updated" and what the PR changes. Work done directly on the server is recorded there too, in the
   next PR. Operations changes → `docs/operations.md`; decisions → new ADR.
 
 ## Server
 
-- `ssh deploy@85.9.202.23`, checkout `/srv/checkermint-git`. The server also
-  runs Checkermint (`/srv/checkermint`) – never touch its containers,
-  volumes or files from here.
-- **Without the maintainer's explicit OK, Claude runs only read-only
-  commands on the server** – e.g. `docker compose ps`, `docker compose logs`,
-  `docker stats --no-stream`, `git log`, `df`, `crontab -l`, listing
-  `backups/`, reading `.env` keys without values. Everything that executes
-  or changes something needs the OK first: `scripts/update.sh`,
-  `scripts/backup.sh`, `scripts/test-restore.sh`, `scripts/restore.sh`,
-  `scripts/setup-org.sh`, `scripts/create-participant.sh`, `forgejo admin`
-  commands that write, `docker compose up/down/restart`, editing `.env` or the
-  crontab, installing packages. An OK covers only the task it was given
-  for.
-- Pulling `main` on the server (`git pull --ff-only`) after a merged PR is
-  fine when the PR changes only docs or scripts that are not running.
+- `ssh checkermint` (user `claude`): `checkermint-git status`, `checkermint-git
+  restore-test`, `checkermint-git logs`. Everything else there needs the maintainer's
+  approval for each change (`pam deploy checkermint`, `pam run checkermint`); the rules
+  are in `kreuzlin/checkermint`, CLAUDE.md, "Code and machine".
+- Accounts are made by the maintainer (docs/operations.md, section 2).
 
 ## Secrets
 
-- Secrets only in `/srv/checkermint-git/.env` (mode 600), created by
-  `scripts/create-env.sh` without printing them. The repo contains only
-  `.env.example` with placeholders.
+- The two secrets of Forgejo are only on the server, for root and the service account.
+  Claude never reads them or a backup, not even through an approved script.
 - No passwords, tokens or personal data in code, docs, issues or the chat.
-  Admin tokens for the API scripts are entered at the hidden prompt.
-- Backups contain `app.ini` with the secrets: mode 600, never copied
-  elsewhere without the maintainer.
+- **This repository is public.** No weaknesses, no addresses of private networks, no
+  reports and nothing about other machines of the maintainer.
 
 ## Conventions
 
