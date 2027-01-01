@@ -1,34 +1,9 @@
-# Update PRs for the Forgejo image in compose.yaml (ADR 0004,
-# docs/operations.md "Updates"). Only patch and minor versions of the pinned
-# LTS line: a new major version (e.g. the next LTS) is a planned upgrade,
-# not an automatic PR. Small updates (a patch version within the current
-# minor) are merged without asking, everything else after the maintainer's OK
-# (CLAUDE.md, "Merging"); applied on the server with scripts/update.sh.
+# Update PRs for the actions in the workflows. New versions of Forgejo are proposed in
+# kreuzlin/checkermint (server/git/compose.yaml, ADR 0005).
 # A new version is proposed 3 days after its release (cooldown); security
 # updates do not wait.
 version: 2
 updates:
-  - package-ecosystem: docker-compose
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: Europe/Zurich
-    cooldown:
-      default-days: 3
-    labels:
-      - ops
-    commit-message:
-      prefix: Update
-    # Dependabot names the image without the registry ("forgejo/forgejo",
-    # PR #8 proposed 17.0.2); both spellings to be safe.
-    ignore:
-      - dependency-name: forgejo/forgejo
-        update-types: ["version-update:semver-major"]
-      - dependency-name: codeberg.org/forgejo/forgejo
-        update-types: ["version-update:semver-major"]
-
   - package-ecosystem: github-actions
     directory: /
     schedule:

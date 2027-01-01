@@ -14,23 +14,12 @@ account, there is no registration, Git works over HTTPS only.
 
 | Path | What |
 |---|---|
-| `compose.yaml` | Forgejo service with all settings (`FORGEJO__…` variables) |
-| `.env.example` | Placeholders for the two secrets (`scripts/create-env.sh`) |
-| `scripts/` | Create `.env`, backup, restore, restore test, update, organisation setup, participant accounts |
 | `examples/beispiele/` | Initial content of the repository `VRoboT/beispiele` |
 | `docs/STATUS.md` | Current state, open points, next steps |
-| `docs/operations.md` | Installation, update, backup, restore, accounts |
+| `docs/operations.md` | Accounts; where the operation of the server is described |
 | `docs/decisions/` | Architecture decision records |
 | `CLAUDE.md` | Working rules |
 
-## Quick reference (on the server, in `/srv/checkermint-git`)
-
-```bash
-docker compose ps                       # state and health
-docker compose logs --tail 50 forgejo   # logs
-scripts/backup.sh                       # backup now (also nightly at 01:30)
-scripts/test-restore.sh                 # restore test with a throwaway container
-scripts/update.sh                       # apply the version on main (after an approved update PR)
-```
-
-Details: [`docs/operations.md`](docs/operations.md).
+What runs Forgejo (Compose file with all settings, backup, restore, update) is in
+[`server/git/`](https://github.com/kreuzlin/checkermint/tree/main/server/git) of
+`kreuzlin/checkermint`, because one deploy installs the whole server (ADR 0005).
