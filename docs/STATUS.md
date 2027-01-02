@@ -4,7 +4,7 @@ Current state of the club's Forgejo and the next steps. **Every PR updates
 this file** (at least "Last updated" and whatever the PR changes). Details
 live in the linked docs; open work lives in GitHub issues.
 
-_Last updated: 2027-01-01 (PR "Move what runs Forgejo to the repository of Checkermint")_
+_Last updated: 2027-01-02 (PR "Record Forgejo 15.0.14 and English as the second language")_
 
 ## Live
 
@@ -12,13 +12,11 @@ _Last updated: 2027-01-01 (PR "Move what runs Forgejo to the repository of Check
   (ADR 0005): Compose file, scripts, backups, updates. Older entries below that name
   `compose.yaml`, `scripts/…`, `/srv/checkermint-git` or `deploy@` describe the setup
   before.
-- **Forgejo 15.0.15 (PR #20) does not start with this configuration**
-  (throwaway test 2026-12-30): it stops at once with `[F] Unable to register
-  cron task rebuild_access_table Error: translation is missing for task
-  "rebuild_access_table"` and restarts in a loop. Not installed (#23);
-  Dependabot leaves this version out.
-- Forgejo **15.0.12 LTS** (rootless image, pinned by digest) runs on the
-  Checkermint server since 2026-11-29, Compose project `checkermint-git`.
+- Forgejo **15.0.14 LTS** (rootless image, pinned by digest) runs since 2027-01-02; Forgejo
+  runs on the Checkermint server since 2026-11-29, Compose project `checkermint-git`.
+- Versions from 15.0.14 on did not start with German as the only language, because a text is
+  not translated yet (#23). Solved with English as the second language (ADR 0002); 15.0.15
+  starts with it too, and Dependabot may propose it again.
   Healthy, about 126 MiB of the 512 MiB
   limit (2026-11-29, after the setup).
 - **Live at https://git.checkermint.ch since 2026-11-29**: Let's Encrypt

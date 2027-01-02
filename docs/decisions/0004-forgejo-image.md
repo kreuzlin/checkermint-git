@@ -17,7 +17,7 @@ runs OpenSSH and Forgejo under s6) and the rootless image (runs as user
 
 ## Decision
 
-- **LTS line 15**, currently `15.0.12`. Major upgrades (to the next LTS) are
+- **LTS line 15**, currently `15.0.14`. Major upgrades (to the next LTS) are
   planned steps with their own PR, not automatic updates.
 - **Rootless variant** (`15.0.12-rootless`):
   - no root process in the container, smaller attack surface;
