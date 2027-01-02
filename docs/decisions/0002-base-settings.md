@@ -40,8 +40,12 @@ All settings are environment variables (`FORGEJO__<section>__<KEY>`) in
   `DISABLE_GRAVATAR`, no federated avatars, and a Content Security Policy in
   the Caddy block (only `self`, `data:` and `blob:`), so even an external
   image in a README is not loaded.
-- **German interface only** (`[i18n] LANGS=de-DE`): with a second language,
-  browsers set to English would show English.
+- **German interface for everyone** (`[i18n] LANGS=de-DE,en-US`). Until 2027-01-02 only
+  `de-DE`, because with a second language browsers set to English show English. But
+  Forgejo takes its English texts from there too and does not start when one without a
+  translation is missing (#23). So English is the second language, and the Checkermint
+  Caddy sends `Accept-Language: de-DE` for every browser. Who picks English in the
+  language menu gets English.
 - **Not indexed**: `robots.txt` (`Disallow: /`) and `X-Robots-Tag: noindex,
   nofollow` come from the Caddy block. A `robots.txt` in Forgejo's custom
   folder would need a bind mount into the data volume, which makes the
